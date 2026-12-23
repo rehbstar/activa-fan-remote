@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Activa Fan</string>
+    <string name="subtitle">IR Remote · Ad-Free</string>
+    <string name="status_ready">IR Blaster Ready</string>
+    <string name="status_no_ir">No IR Blaster Detected</string>
+    <string name="label_speed">SPEED</string>
+    <string name="label_modes">MODES</string>
+    <string name="label_timer">TIMER</string>
+</resources>
