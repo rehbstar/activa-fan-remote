@@ -1,23 +1,51 @@
 package com.local.activafan;
 
 import android.app.Activity;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
+import android.widget.Button;
 import android.widget.TextView;
 
 public class MainActivity extends Activity {
 
+    private static final String PREFS_NAME = "activa_fan_prefs";
+    private static final String KEY_PROFILE_INDEX = "profile_index";
+
     private IrSender irSender;
     private TextView statusText;
+    private Button modeButton;
+    private FanCodes.Profile currentProfile;
+    private SharedPreferences prefs;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
+        prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        int savedIdx = prefs.getInt(KEY_PROFILE_INDEX, 0);
+        FanCodes.Profile[] profiles = FanCodes.Profile.values();
+        if (savedIdx < 0 || savedIdx >= profiles.length) savedIdx = 0;
+        currentProfile = profiles[savedIdx];
+
         irSender = new IrSender(this);
         statusText = findViewById(R.id.tv_status);
+        modeButton = findViewById(R.id.btn_mode);
+
+        updateModeButton();
+        modeButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                currentProfile = currentProfile.next();
+                prefs.edit().putInt(KEY_PROFILE_INDEX, currentProfile.ordinal()).apply();
+                updateModeButton();
+                statusText.setText("Switched to " + currentProfile.label);
+                statusText.setTextColor(getColor(R.color.text_secondary));
+            }
+        });
 
         if (irSender.hasIrEmitter()) {
             statusText.setText(R.string.status_ready);
@@ -45,7 +73,11 @@ public class MainActivity extends Activity {
         bindButton(R.id.btn_timer_8h, "Timer 8H", FanCodes.TIMER_8H);
     }
 
-    private void bindButton(int viewId, final String label, final FanCodes.Signal signal) {
+    private void updateModeButton() {
+        modeButton.setText(currentProfile.label + "  (tap to switch)");
+    }
+
+    private void bindButton(int viewId, final String label, final FanCodes.ButtonCode code) {
         View button = findViewById(viewId);
         if (button == null) return;
 
@@ -53,23 +85,23 @@ public class MainActivity extends Activity {
             @Override
             public void onClick(View v) {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                sendSignal(label, signal);
+                sendSignal(label, code);
             }
         });
     }
 
-    private void sendSignal(String label, FanCodes.Signal signal) {
-        if (signal == null) return;
+    private void sendSignal(String label, FanCodes.ButtonCode code) {
+        int addrHi = (FanCodes.ACTIVA_ADDRESS >> 8) & 0xFF;
+        int addrLo = FanCodes.ACTIVA_ADDRESS & 0xFF;
+        int b0 = currentProfile.swapAddressBytes ? addrLo : addrHi;
+        int b1 = currentProfile.swapAddressBytes ? addrHi : addrLo;
+        int cmd = code.commandFor(currentProfile) & 0xFF;
+        int invCmd = (~cmd) & 0xFF;
 
-        boolean sent;
-        if (signal.type == FanCodes.Type.NEC_HIGH_FIRST) {
-            sent = irSender.sendNecAddrHighFirst(signal.address, signal.command);
-        } else {
-            sent = irSender.sendRaw(signal.frequencyHz, signal.rawPattern);
-        }
+        boolean sent = irSender.sendNecBytes(b0, b1, cmd, invCmd);
 
         if (sent) {
-            statusText.setText("Sent: " + label);
+            statusText.setText(String.format("Sent %s (0x%02X%02X 0x%02X)", label, b0, b1, cmd));
             statusText.setTextColor(getColor(R.color.status_ok));
         } else {
             statusText.setText(R.string.status_no_ir);

@@ -35,11 +35,24 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:layout_marginBottom="20dp"
+            android:layout_marginBottom="10dp"
             android:text="@string/status_ready"
             android:textColor="@color/status_ok"
             android:textSize="13sp"
             android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btn_mode"
+            android:layout_width="wrap_content"
+            android:layout_height="38dp"
+            android:layout_marginBottom="16dp"
+            android:background="@drawable/btn_remote"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="Mode 1: A · 5A-A5  (tap to switch)"
+            android:textAllCaps="false"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
 
         <!-- Power & Boost -->
         <LinearLayout

@@ -2,9 +2,7 @@ package com.local.activafan;
 
 /**
  * Activa BLDC ceiling fan IR codes (Gracia, Energia, Apsara Series).
- * Source: Open-source selvakk2k/ha-bldc-fan-ir (custom_components/superfan_ir/ir.py)
- *
- * Protocol: 38kHz NEC, 16-bit address 0x5AA5 sent as [0x5A, 0xA5, cmd, ~cmd], LSB-first per byte.
+ * Source: Open-source selvakk2k/ha-bldc-fan-ir (both ir.py and CODES.md sets).
  */
 public final class FanCodes {
 
@@ -12,50 +10,65 @@ public final class FanCodes {
 
     public static final int ACTIVA_ADDRESS = 0x5AA5;
 
-    public enum Type {
-        NEC_HIGH_FIRST,
-        RAW
-    }
+    /**
+     * Four encoding combinations so you can find the exact one your fan responds to
+     * right on your phone without rebuilding the APK.
+     */
+    public enum Profile {
+        IRPY_5AA5("Mode 1: A · 5A-A5", false, false),
+        IRPY_A55A("Mode 2: A · A5-5A", false, true),
+        DOCS_5AA5("Mode 3: B · 5A-A5", true, false),
+        DOCS_A55A("Mode 4: B · A5-5A", true, true);
 
-    public static final class Signal {
-        public final Type type;
-        public final int frequencyHz;
-        public final int address;
-        public final int command;
-        public final int[] rawPattern;
+        public final String label;
+        public final boolean useAltCodes;
+        public final boolean swapAddressBytes;
 
-        private Signal(Type type, int frequencyHz, int address, int command, int[] rawPattern) {
-            this.type = type;
-            this.frequencyHz = frequencyHz;
-            this.address = address;
-            this.command = command;
-            this.rawPattern = rawPattern;
+        Profile(String label, boolean useAltCodes, boolean swapAddressBytes) {
+            this.label = label;
+            this.useAltCodes = useAltCodes;
+            this.swapAddressBytes = swapAddressBytes;
         }
 
-        public static Signal activa(int command8) {
-            return new Signal(Type.NEC_HIGH_FIRST, 38000, ACTIVA_ADDRESS, command8, null);
-        }
-
-        public static Signal raw(int frequencyHz, int[] pattern) {
-            return new Signal(Type.RAW, frequencyHz, 0, 0, pattern);
+        public Profile next() {
+            Profile[] all = values();
+            return all[(ordinal() + 1) % all.length];
         }
     }
 
-    // Active hardware-verified Activa BLDC codes from selvakk2k/ha-bldc-fan-ir (ir.py)
-    public static final Signal POWER     = Signal.activa(0xEA);
-    public static final Signal BOOST     = Signal.activa(0x62);
-    public static final Signal SPEED_1   = Signal.activa(0x4A);
-    public static final Signal SPEED_2   = Signal.activa(0xCA);
-    public static final Signal SPEED_3   = Signal.activa(0x00);
-    public static final Signal SPEED_4   = Signal.activa(0xBA);
-    public static final Signal SPEED_5   = Signal.activa(0x18);
-    public static final Signal SPEED_6   = Signal.activa(0xD8);
-    public static final Signal NATURE    = Signal.activa(0x98);
-    public static final Signal SMART     = Signal.activa(0xF8);
-    public static final Signal LED       = Signal.activa(0x38);
-    public static final Signal REVERSE   = Signal.activa(0x48);
-    public static final Signal TIMER_OFF = Signal.activa(0xB8);
-    public static final Signal TIMER_2H  = Signal.activa(0x78);
-    public static final Signal TIMER_4H  = Signal.activa(0xF2);
-    public static final Signal TIMER_8H  = Signal.activa(0x32);
+    public static final class ButtonCode {
+        public final int primaryCmd; // from ir.py
+        public final int altCmd;     // from CODES.md (-1 if not listed)
+
+        public ButtonCode(int primaryCmd, int altCmd) {
+            this.primaryCmd = primaryCmd;
+            this.altCmd = altCmd;
+        }
+
+        public int commandFor(Profile profile) {
+            if (profile.useAltCodes && altCmd >= 0) {
+                return altCmd;
+            }
+            return primaryCmd;
+        }
+    }
+
+    // Primary: selvakk2k/ha-bldc-fan-ir/custom_components/superfan_ir/ir.py
+    // Alt:     selvakk2k/ha-bldc-fan-ir/CODES.md
+    public static final ButtonCode POWER     = new ButtonCode(0xEA, 0x01);
+    public static final ButtonCode BOOST     = new ButtonCode(0x62, 0x07);
+    public static final ButtonCode SPEED_1   = new ButtonCode(0x4A, 0x02);
+    public static final ButtonCode SPEED_2   = new ButtonCode(0xCA, 0x03);
+    public static final ButtonCode SPEED_3   = new ButtonCode(0x00, 0x04);
+    public static final ButtonCode SPEED_4   = new ButtonCode(0xBA, 0x05);
+    public static final ButtonCode SPEED_5   = new ButtonCode(0x18, 0x06);
+    public static final ButtonCode SPEED_6   = new ButtonCode(0xD8, 0x07);
+    public static final ButtonCode NATURE    = new ButtonCode(0x98, 0x08);
+    public static final ButtonCode SMART     = new ButtonCode(0xF8, 0x09);
+    public static final ButtonCode LED       = new ButtonCode(0x38, 0x0A);
+    public static final ButtonCode REVERSE   = new ButtonCode(0x48, 0x0F);
+    public static final ButtonCode TIMER_OFF = new ButtonCode(0xB8, -1);
+    public static final ButtonCode TIMER_2H  = new ButtonCode(0x78, 0x0C);
+    public static final ButtonCode TIMER_4H  = new ButtonCode(0xF2, 0x0D);
+    public static final ButtonCode TIMER_8H  = new ButtonCode(0x32, 0x0E);
 }
