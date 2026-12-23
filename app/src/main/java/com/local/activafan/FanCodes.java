@@ -11,23 +11,31 @@ public final class FanCodes {
     public static final int ACTIVA_ADDRESS = 0x5AA5;
 
     /**
-     * Four encoding combinations so you can find the exact one your fan responds to
-     * right on your phone without rebuilding the APK.
+     * Single-frame 38kHz NEC variants covering byte order, bit order,
+     * command inversion order, and both public code sets.
      */
     public enum Profile {
-        IRPY_5AA5("Mode 1: A · 5A-A5", false, false),
-        IRPY_A55A("Mode 2: A · A5-5A", false, true),
-        DOCS_5AA5("Mode 3: B · 5A-A5", true, false),
-        DOCS_A55A("Mode 4: B · A5-5A", true, true);
+        M1("M1: A · 5A-A5 · LSB",      false, false, true,  false),
+        M2("M2: A · A5-5A · LSB",      false, true,  true,  false),
+        M3("M3: A · 5A-A5 · MSB",      false, false, false, false),
+        M4("M4: A · A5-5A · MSB",      false, true,  false, false),
+        M5("M5: A · 5A-A5 · LSB ~cmd", false, false, true,  true),
+        M6("M6: A · 5A-A5 · MSB ~cmd", false, false, false, true),
+        M7("M7: B · 5A-A5 · LSB",      true,  false, true,  false),
+        M8("M8: B · A5-5A · LSB",      true,  true,  true,  false);
 
         public final String label;
         public final boolean useAltCodes;
         public final boolean swapAddressBytes;
+        public final boolean lsbFirst;
+        public final boolean swapCmdInvert;
 
-        Profile(String label, boolean useAltCodes, boolean swapAddressBytes) {
+        Profile(String label, boolean useAltCodes, boolean swapAddressBytes, boolean lsbFirst, boolean swapCmdInvert) {
             this.label = label;
             this.useAltCodes = useAltCodes;
             this.swapAddressBytes = swapAddressBytes;
+            this.lsbFirst = lsbFirst;
+            this.swapCmdInvert = swapCmdInvert;
         }
 
         public Profile next() {
@@ -53,8 +61,8 @@ public final class FanCodes {
         }
     }
 
-    // Primary: selvakk2k/ha-bldc-fan-ir/custom_components/superfan_ir/ir.py
-    // Alt:     selvakk2k/ha-bldc-fan-ir/CODES.md
+    // Primary (A): selvakk2k/ha-bldc-fan-ir/custom_components/superfan_ir/ir.py
+    // Alt (B):     selvakk2k/ha-bldc-fan-ir/CODES.md
     public static final ButtonCode POWER     = new ButtonCode(0xEA, 0x01);
     public static final ButtonCode BOOST     = new ButtonCode(0x62, 0x07);
     public static final ButtonCode SPEED_1   = new ButtonCode(0x4A, 0x02);

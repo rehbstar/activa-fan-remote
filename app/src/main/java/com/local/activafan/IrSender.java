@@ -5,7 +5,7 @@ import android.hardware.ConsumerIrManager;
 
 /**
  * Clean wrapper around Android's built-in ConsumerIrManager.
- * Sends 38kHz NEC infrared frames compatible with Activa BLDC fans.
+ * Sends a single 67-pulse 38kHz NEC frame (avoids long-pattern drops on OnePlus/Oplus IR HALs).
  */
 public class IrSender {
 
@@ -16,7 +16,6 @@ public class IrSender {
     private static final int NEC_ONE_SPACE = 1690;
     private static final int NEC_ZERO_SPACE = 560;
     private static final int NEC_STOP_MARK = 560;
-    private static final int NEC_RPT_SPACE = 2250;
 
     private final ConsumerIrManager irManager;
 
@@ -40,50 +39,28 @@ public class IrSender {
     }
 
     /**
-     * Send a 4-byte NEC frame [addrHi, addrLo, cmd, ~cmd], each byte transmitted LSB-first,
-     * repeated twice with a trailing NEC repeat frame (matching Activa BLDC receiver specs).
+     * Send a single standard 38kHz NEC frame (header + 32 bits + stop = 67 pulses).
+     *
+     * @param lsbFirst true for standard NEC LSB-first per byte, false for MSB-first per byte.
      */
-    public boolean sendNecBytes(int b0, int b1, int b2, int b3) {
+    public boolean sendNecSingleFrame(int b0, int b1, int b2, int b3, boolean lsbFirst) {
         int[] bytes = new int[]{b0 & 0xFF, b1 & 0xFF, b2 & 0xFF, b3 & 0xFF};
-        int repeats = 2;
-        // Per frame: 2 (header) + 32*2 (bits) + 2 (stop + gap) = 68 ints
-        // Repeat frame: 4 ints (header mark, rpt space, stop mark, trailing gap)
-        int[] pattern = new int[repeats * 68 + 4];
+        int[] pattern = new int[67];
         int idx = 0;
 
-        for (int rep = 0; rep < repeats; rep++) {
-            pattern[idx++] = NEC_HEADER_MARK;
-            pattern[idx++] = NEC_HEADER_SPACE;
+        pattern[idx++] = NEC_HEADER_MARK;
+        pattern[idx++] = NEC_HEADER_SPACE;
 
-            for (int b : bytes) {
-                for (int bitIdx = 0; bitIdx < 8; bitIdx++) {
-                    boolean isOne = ((b >> bitIdx) & 1) == 1;
-                    pattern[idx++] = NEC_BIT_MARK;
-                    pattern[idx++] = isOne ? NEC_ONE_SPACE : NEC_ZERO_SPACE;
-                }
+        for (int b : bytes) {
+            for (int i = 0; i < 8; i++) {
+                int bitIdx = lsbFirst ? i : (7 - i);
+                boolean isOne = ((b >> bitIdx) & 1) == 1;
+                pattern[idx++] = NEC_BIT_MARK;
+                pattern[idx++] = isOne ? NEC_ONE_SPACE : NEC_ZERO_SPACE;
             }
-
-            pattern[idx++] = NEC_STOP_MARK;
-            pattern[idx++] = (rep < repeats - 1) ? 42000 : 30000;
         }
 
-        // Trailing NEC repeat frame for reliable receiver pickup
-        pattern[idx++] = NEC_HEADER_MARK;
-        pattern[idx++] = NEC_RPT_SPACE;
-        pattern[idx++] = NEC_STOP_MARK;
-        pattern[idx] = 30000;
-
+        pattern[idx] = NEC_STOP_MARK;
         return sendRaw(DEFAULT_NEC_FREQ, pattern);
-    }
-
-    /**
-     * Send an NEC command given 16-bit address (sent high byte then low byte) and 8-bit command.
-     */
-    public boolean sendNecAddrHighFirst(int address16, int command8) {
-        int addrHi = (address16 >> 8) & 0xFF;
-        int addrLo = address16 & 0xFF;
-        int cmd = command8 & 0xFF;
-        int invCmd = (~cmd) & 0xFF;
-        return sendNecBytes(addrHi, addrLo, cmd, invCmd);
     }
 }

@@ -97,11 +97,13 @@ public class MainActivity extends Activity {
         int b1 = currentProfile.swapAddressBytes ? addrHi : addrLo;
         int cmd = code.commandFor(currentProfile) & 0xFF;
         int invCmd = (~cmd) & 0xFF;
+        int b2 = currentProfile.swapCmdInvert ? invCmd : cmd;
+        int b3 = currentProfile.swapCmdInvert ? cmd : invCmd;
 
-        boolean sent = irSender.sendNecBytes(b0, b1, cmd, invCmd);
+        boolean sent = irSender.sendNecSingleFrame(b0, b1, b2, b3, currentProfile.lsbFirst);
 
         if (sent) {
-            statusText.setText(String.format("Sent %s (0x%02X%02X 0x%02X)", label, b0, b1, cmd));
+            statusText.setText(String.format("Sent %s (0x%02X%02X%02X%02X)", label, b0, b1, b2, b3));
             statusText.setTextColor(getColor(R.color.status_ok));
         } else {
             statusText.setText(R.string.status_no_ir);
